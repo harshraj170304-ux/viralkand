@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Viralkand Admin Panel</title>
+    <link rel="stylesheet" href="styles/main.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="/" class="logo">
+                <span class="logo-icon">▶</span>
+                <span class="logo-text">Viralkand</span>
+            </a>
+            <span style="color: var(--accent-primary); font-weight: 600;">ADMIN PANEL</span>
+            <a href="/" style="color: var(--text-secondary); text-decoration: none;">← Back to Site</a>
+        </div>
+    </nav>
+
+    <main class="main-content">
+        <section class="hero">
+            <h1><span class="gradient-text">Admin</span> Dashboard</h1>
+            <p>Upload and manage videos</p>
+        </section>
+
+        <div id="authSection" style="max-width: 400px; margin: 0 auto;">
+            <div class="form-group">
+                <label for="adminKey">Admin Key</label>
+                <input type="password" id="adminKey" placeholder="Enter admin key">
+            </div>
+            <button class="submit-btn" onclick="checkAdmin()">Login</button>
+        </div>
+
+        <div id="adminContent" style="display: none;">
+            <section style="margin-bottom: 2rem;">
+                <h2 style="margin-bottom: 1rem;">Upload New Video</h2>
+                <form id="uploadForm" enctype="multipart/form-data" style="max-width: 500px;">
+                    <div class="upload-zone" id="dropZone">
+                        <div class="upload-icon">📁</div>
+                        <p>Drag & drop your video here</p>
+                        <span>or</span>
+                        <label class="file-label">
+                            <input type="file" name="video" accept="video/*" id="videoInput">
+                            Browse Files
+                        </label>
+                    </div>
+                    <div class="form-group">
+                        <label for="title">Title</label>
+                        <input type="text" id="title" name="title" placeholder="Enter video title" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="description">Description</label>
+                        <textarea id="description" name="description" placeholder="Enter video description"></textarea>
+                    </div>
+                    <div class="progress-bar" id="progressBar">
+                        <div class="progress" id="progress"></div>
+                    </div>
+                    <button type="submit" class="submit-btn">Upload Video</button>
+                </form>
+            </section>
+
+            <section>
+                <h2 style="margin-bottom: 1rem;">Manage Videos</h2>
+                <div class="video-grid" id="videoGrid"></div>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        let adminKey = '';
+
+        function checkAdmin() {
+            adminKey = document.getElementById('adminKey').value;
+            fetch('/api/admin/check', {
+                headers: { 'X-Admin-Key': adminKey }
+            })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.isAdmin) {
+                        document.getElementById('authSection').style.display = 'none';
+                        document.getElementById('adminContent').style.display = 'block';
+                        loadVideos();
+                    } else {
+                        alert('Invalid admin key');
+                    }
+                });
+        }
+
+        function loadVideos() {
+            fetch('/api/videos')
+                .then(r => r.json())
+                .then(videos => {
+                    const grid = document.getElementById('videoGrid');
+                    grid.innerHTML = videos.map(v => `
+                    <div class="video-card">
+                        <div class="video-thumbnail">
+                            <video src="${v.src}" style="width:100%;height:100%;object-fit:cover;"></video>
+                        </div>
+                        <div class="video-info">
+                            <h3>${v.title}</h3>
+                            <button onclick="deleteVideo(${v.id})" style="background:#ef4444;border:none;padding:0.5rem 1rem;border-radius:8px;color:white;cursor:pointer;margin-top:0.5rem;">Delete</button>
+                        </div>
+                    </div>
+                `).join('');
+                });
+        }
+
+        function deleteVideo(id) {
+            if (confirm('Delete this video?')) {
+                fetch('/api/videos/' + id, {
+                    method: 'DELETE',
+                    headers: { 'X-Admin-Key': adminKey }
+                })
+                    .then(r => r.json())
+                    .then(() => loadVideos());
+            }
+        }
+
+        document.getElementById('uploadForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+            const formData = new FormData(this);
+            const progressBar = document.getElementById('progressBar');
+            const progress = document.getElementById('progress');
+            progressBar.classList.add('active');
+
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', '/api/upload');
+            xhr.setRequestHeader('X-Admin-Key', adminKey);
+
+            xhr.upload.onprogress = (e) => {
+                if (e.lengthComputable) {
+                    progress.style.width = (e.loaded / e.total * 100) + '%';
+                }
+            };
+
+            xhr.onload = () => {
+                progressBar.classList.remove('active');
+                progress.style.width = '0%';
+                if (xhr.status === 200) {
+                    alert('Video uploaded!');
+                    this.reset();
+                    document.getElementById('dropZone').innerHTML = '<div class="upload-icon">📁</div><p>Drag & drop your video here</p><span>or</span><label class="file-label"><input type="file" name="video" accept="video/*" id="videoInput">Browse Files</label>';
+                    loadVideos();
+                } else {
+                    alert('Upload failed: ' + xhr.responseText);
+                }
+            };
+
+            xhr.send(formData);
+        });
+
+        // Check URL for admin key
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('adminKey')) {
+            document.getElementById('adminKey').value = params.get('adminKey');
+            checkAdmin();
+        }
+    </script>
+</body>
+
+</html>

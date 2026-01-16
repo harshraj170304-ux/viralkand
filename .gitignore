@@ -1,0 +1,8 @@
+node_modules/
+server.log
+public/videos/*.mp4
+public/videos/*.webm
+public/videos/*.mov
+public/videos/metadata.json
+.DS_Store
+*.log
